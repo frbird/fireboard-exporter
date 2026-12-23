@@ -68,6 +68,12 @@ def sample_devices() -> list[dict]:
 @pytest.fixture
 def sample_sessions() -> list[dict]:
     return [
-        {"id": 42, "title": "Saturday brisket", "end_time": None},
+        {
+            "id": 42,
+            "title": "Saturday brisket",
+            "end_time": None,
+            "start_time": "2026-03-20T18:00:00Z",
+            "created": "2026-03-20T17:00:00Z",
+        },
         {"id": 41, "title": "Old cook", "end_time": "2026-03-01T00:00:00Z"},
     ]

@@ -58,3 +58,4 @@ async def test_latest_with_result(grafana_env: None) -> None:
     state.poller = poller
     body = await latest()
     assert body["success"] is True
+    assert body["channels"] == []

@@ -34,6 +34,20 @@ class SessionInfo:
 
     session_id: str
     session_title: str
+    started_at: datetime | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class ChannelEstimate:
+    """Derived cook metrics for one probe during an open session."""
+
+    device_uuid: str
+    channel: int
+    rise_f_per_hour: float | None = None
+    stall: bool = False
+    stall_seconds: float = 0.0
+    eta_minutes: float | None = None
+    target_f: float | None = None
 
 
 @dataclass(slots=True)
@@ -43,6 +57,8 @@ class PollResult:
     channels: list[ChannelReading] = field(default_factory=list)
     devices: list[DeviceStatus] = field(default_factory=list)
     sessions: list[SessionInfo] = field(default_factory=list)
+    estimates: list[ChannelEstimate] = field(default_factory=list)
+    elapsed_seconds: float | None = None
     success: bool = True
     error: str | None = None
 

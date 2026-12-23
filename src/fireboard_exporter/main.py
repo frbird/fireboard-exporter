@@ -107,6 +107,7 @@ async def latest() -> dict[str, Any]:
     if state.poller is None or state.poller.last_result is None:
         return {"success": False, "channels": [], "devices": [], "sessions": []}
     result = state.poller.last_result
+    estimates = {(e.device_uuid, e.channel): e for e in result.estimates}
     return {
         "success": result.success,
         "error": result.error,
@@ -119,6 +120,31 @@ async def latest() -> dict[str, Any]:
                 "temp_c": c.temp_c,
                 "temp_f": c.temp_f,
                 "observed_at": c.observed_at.isoformat() if c.observed_at else None,
+                "rise_f_per_hour": (
+                    estimates[(c.device_uuid, c.channel)].rise_f_per_hour
+                    if (c.device_uuid, c.channel) in estimates
+                    else None
+                ),
+                "stall": (
+                    estimates[(c.device_uuid, c.channel)].stall
+                    if (c.device_uuid, c.channel) in estimates
+                    else False
+                ),
+                "stall_seconds": (
+                    estimates[(c.device_uuid, c.channel)].stall_seconds
+                    if (c.device_uuid, c.channel) in estimates
+                    else 0.0
+                ),
+                "eta_minutes": (
+                    estimates[(c.device_uuid, c.channel)].eta_minutes
+                    if (c.device_uuid, c.channel) in estimates
+                    else None
+                ),
+                "target_f": (
+                    estimates[(c.device_uuid, c.channel)].target_f
+                    if (c.device_uuid, c.channel) in estimates
+                    else None
+                ),
             }
             for c in result.channels
         ],
@@ -131,7 +157,12 @@ async def latest() -> dict[str, Any]:
             for d in result.devices
         ],
         "sessions": [
-            {"session_id": s.session_id, "session_title": s.session_title}
+            {
+                "session_id": s.session_id,
+                "session_title": s.session_title,
+                "started_at": s.started_at.isoformat() if s.started_at else None,
+                "elapsed_seconds": result.elapsed_seconds,
+            }
             for s in result.sessions
         ],
     }

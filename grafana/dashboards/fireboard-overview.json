@@ -1,6 +1,6 @@
 {
   "annotations": { "list": [] },
-  "description": "TV-friendly FireBoard cook dashboard. Probe temps only while a session is open. Giant live numbers are sized for viewing across a room. Channel renames join via fireboard_channel_info so legends stay unique.",
+  "description": "TV-friendly FireBoard cook dashboard. Probe temps only while a session is open. Giant live numbers are sized for viewing across a room. Channel renames join via fireboard_channel_info so legends stay unique. ETA, stall, rise, and elapsed time come from exporter cook estimates.",
   "editable": true,
   "fiscalYearStartMonth": 0,
   "graphTooltip": 1,
@@ -42,12 +42,152 @@
       },
       "targets": [
         {
-          "expr": "(\n  max by (device_uuid, channel) (last_over_time(fireboard_channel_temperature_celsius[2m]))\n  * on (device_uuid, channel) group_left (channel_label)\n    max by (device_uuid, channel, channel_label) (fireboard_channel_info)\n) * 9/5 + 32",
+          "expr": "(\n  max by (device_uuid, channel) (last_over_time(fireboard_channel_temperature_celsius{device_uuid!=\"device-1\"}[2m]))\n  * on (device_uuid, channel) group_left (channel_label)\n    topk by (device_uuid, channel) (1, last_over_time(fireboard_channel_info{device_uuid!=\"device-1\"}[2m]))\n) * 9/5 + 32",
           "legendFormat": "{{channel_label}}",
           "refId": "A"
         }
       ],
       "title": "Live probe temperatures (°F)",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "description": "Minutes until each meat probe reaches its pull temp. Hidden while stalled or before enough samples.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 0,
+          "color": { "mode": "thresholds" },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 60 },
+              { "color": "orange", "value": 180 }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 12 },
+      "id": 11,
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "textMode": "value_and_name",
+        "wideLayout": true,
+        "text": { "titleSize": 22, "valueSize": 56 }
+      },
+      "targets": [
+        {
+          "expr": "(\n  max by (device_uuid, channel) (last_over_time(fireboard_channel_eta_minutes{device_uuid!=\"device-1\"}[2m]))\n  * on (device_uuid, channel) group_left (channel_label)\n    topk by (device_uuid, channel) (1, last_over_time(fireboard_channel_info{device_uuid!=\"device-1\",channel_label!~\"$chamber_regex\"}[2m]))\n)",
+          "legendFormat": "{{channel_label}}",
+          "refId": "A"
+        }
+      ],
+      "title": "ETA to pull (min)",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "description": "Stall cue: meat in 150–170°F with a slow climb. Check bark before wrapping.",
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            { "options": { "0": { "text": "CLIMBING", "color": "green" }, "1": { "text": "STALL", "color": "orange" } }, "type": "value" }
+          ],
+          "max": 1,
+          "min": 0
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 8, "w": 6, "x": 12, "y": 12 },
+      "id": 12,
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "reduceOptions": { "calcs": ["lastNotNull"] },
+        "textMode": "value_and_name",
+        "text": { "titleSize": 18, "valueSize": 36 }
+      },
+      "targets": [
+        {
+          "expr": "(\n  max by (device_uuid, channel) (last_over_time(fireboard_channel_stall{device_uuid!=\"device-1\"}[2m]))\n  * on (device_uuid, channel) group_left (channel_label)\n    topk by (device_uuid, channel) (1, last_over_time(fireboard_channel_info{device_uuid!=\"device-1\",channel_label!~\"$chamber_regex\"}[2m]))\n)",
+          "legendFormat": "{{channel_label}}",
+          "refId": "A"
+        }
+      ],
+      "title": "Stall / wrap cue",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "description": "Seconds since the open cook session started.",
+      "fieldConfig": {
+        "defaults": { "unit": "s", "decimals": 0 },
+        "overrides": []
+      },
+      "gridPos": { "h": 8, "w": 6, "x": 18, "y": 12 },
+      "id": 13,
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "reduceOptions": { "calcs": ["lastNotNull"] },
+        "textMode": "value",
+        "text": { "valueSize": 48 }
+      },
+      "targets": [
+        {
+          "expr": "max(fireboard_session_elapsed_seconds)",
+          "legendFormat": "elapsed",
+          "refId": "A"
+        }
+      ],
+      "title": "Cook elapsed",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "description": "Estimated temperature rise for each probe.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 1,
+          "color": { "mode": "thresholds" },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "orange", "value": null },
+              { "color": "green", "value": 2 },
+              { "color": "blue", "value": 15 }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 6, "w": 24, "x": 0, "y": 20 },
+      "id": 14,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "reduceOptions": { "calcs": ["lastNotNull"] },
+        "textMode": "value_and_name",
+        "text": { "titleSize": 16, "valueSize": 32 }
+      },
+      "targets": [
+        {
+          "expr": "(\n  max by (device_uuid, channel) (last_over_time(fireboard_channel_rise_fahrenheit_per_hour{device_uuid!=\"device-1\"}[2m]))\n  * on (device_uuid, channel) group_left (channel_label)\n    topk by (device_uuid, channel) (1, last_over_time(fireboard_channel_info{device_uuid!=\"device-1\"}[2m]))\n)",
+          "legendFormat": "{{channel_label}}",
+          "refId": "A"
+        }
+      ],
+      "title": "Rate of rise (°F/hour)",
       "type": "stat"
     },
     {
@@ -70,7 +210,7 @@
         },
         "overrides": []
       },
-      "gridPos": { "h": 7, "w": 12, "x": 0, "y": 12 },
+      "gridPos": { "h": 7, "w": 12, "x": 0, "y": 26 },
       "id": 4,
       "options": {
         "colorMode": "background",
@@ -82,7 +222,7 @@
       },
       "targets": [
         {
-          "expr": "avg_over_time((\n  (\n    max by (device_uuid, channel) (fireboard_channel_temperature_celsius)\n    * on (device_uuid, channel) group_left (channel_label)\n      max by (device_uuid, channel, channel_label) (fireboard_channel_info)\n  ){channel_label=~\"$chamber_regex\"} * 9/5 + 32\n)[$__range:])",
+          "expr": "avg_over_time((\n  (\n    max by (device_uuid, channel) (fireboard_channel_temperature_celsius{device_uuid!=\"device-1\"})\n    * on (device_uuid, channel) group_left (channel_label)\n      topk by (device_uuid, channel) (1, fireboard_channel_info{device_uuid!=\"device-1\",channel_label=~\"$chamber_regex\"})\n  ) * 9/5 + 32\n)[$__range:])",
           "legendFormat": "avg chamber",
           "refId": "A"
         }
@@ -103,7 +243,7 @@
         },
         "overrides": []
       },
-      "gridPos": { "h": 7, "w": 12, "x": 12, "y": 12 },
+      "gridPos": { "h": 7, "w": 12, "x": 12, "y": 26 },
       "id": 8,
       "options": {
         "colorMode": "background",
@@ -139,7 +279,7 @@
         },
         "overrides": []
       },
-      "gridPos": { "h": 10, "w": 24, "x": 0, "y": 19 },
+      "gridPos": { "h": 10, "w": 24, "x": 0, "y": 33 },
       "id": 1,
       "options": {
         "legend": {
@@ -151,7 +291,7 @@
       },
       "targets": [
         {
-          "expr": "(\n  max by (device_uuid, channel) (last_over_time(fireboard_channel_temperature_celsius[2m]))\n  * on (device_uuid, channel) group_left (channel_label)\n    max by (device_uuid, channel, channel_label) (fireboard_channel_info)\n) * 9/5 + 32",
+          "expr": "(\n  max by (device_uuid, channel) (last_over_time(fireboard_channel_temperature_celsius{device_uuid!=\"device-1\"}[2m]))\n  * on (device_uuid, channel) group_left (channel_label)\n    topk by (device_uuid, channel) (1, last_over_time(fireboard_channel_info{device_uuid!=\"device-1\"}[2m]))\n) * 9/5 + 32",
           "legendFormat": "{{channel_label}}",
           "refId": "A"
         }
@@ -169,7 +309,7 @@
         },
         "overrides": []
       },
-      "gridPos": { "h": 9, "w": 12, "x": 0, "y": 29 },
+      "gridPos": { "h": 9, "w": 12, "x": 0, "y": 43 },
       "id": 6,
       "options": {
         "bucketCount": 40,
@@ -178,7 +318,7 @@
       },
       "targets": [
         {
-          "expr": "(\n  max by (device_uuid, channel) (fireboard_channel_temperature_celsius)\n  * on (device_uuid, channel) group_left (channel_label)\n    max by (device_uuid, channel, channel_label) (fireboard_channel_info)\n){channel_label!~\"$chamber_regex\"} * 9/5 + 32",
+          "expr": "(\n  max by (device_uuid, channel) (fireboard_channel_temperature_celsius{device_uuid!=\"device-1\"})\n  * on (device_uuid, channel) group_left (channel_label)\n    topk by (device_uuid, channel) (1, fireboard_channel_info{device_uuid!=\"device-1\",channel_label!~\"$chamber_regex\"})\n) * 9/5 + 32",
           "legendFormat": "{{channel_label}}",
           "refId": "A"
         }
@@ -196,7 +336,7 @@
         },
         "overrides": []
       },
-      "gridPos": { "h": 9, "w": 12, "x": 12, "y": 29 },
+      "gridPos": { "h": 9, "w": 12, "x": 12, "y": 43 },
       "id": 7,
       "options": {
         "calculate": true,
@@ -212,7 +352,7 @@
       },
       "targets": [
         {
-          "expr": "(\n  max by (device_uuid, channel) (fireboard_channel_temperature_celsius)\n  * on (device_uuid, channel) group_left (channel_label)\n    max by (device_uuid, channel, channel_label) (fireboard_channel_info)\n){channel_label!~\"$chamber_regex\"} * 9/5 + 32",
+          "expr": "(\n  max by (device_uuid, channel) (fireboard_channel_temperature_celsius{device_uuid!=\"device-1\"})\n  * on (device_uuid, channel) group_left (channel_label)\n    topk by (device_uuid, channel) (1, fireboard_channel_info{device_uuid!=\"device-1\",channel_label!~\"$chamber_regex\"})\n) * 9/5 + 32",
           "legendFormat": "{{channel_label}}",
           "refId": "A"
         }
@@ -230,7 +370,7 @@
         },
         "overrides": []
       },
-      "gridPos": { "h": 4, "w": 6, "x": 0, "y": 38 },
+      "gridPos": { "h": 4, "w": 6, "x": 0, "y": 52 },
       "id": 2,
       "options": {
         "colorMode": "background",
@@ -253,7 +393,7 @@
         "defaults": { "unit": "reqps" },
         "overrides": []
       },
-      "gridPos": { "h": 4, "w": 18, "x": 6, "y": 38 },
+      "gridPos": { "h": 4, "w": 18, "x": 6, "y": 52 },
       "id": 3,
       "targets": [
         {
@@ -295,5 +435,5 @@
   "time": { "from": "now-6h", "to": "now" },
   "title": "Fireboard Overview",
   "uid": "fireboard-overview",
-  "version": 7
+  "version": 9
 }

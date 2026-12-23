@@ -1,7 +1,7 @@
 services:
   fireboard-exporter:
     build: .
-    image: fireboard-exporter:0.1.0
+    image: fireboard-exporter:0.1.4
     ports:
       - "8080:8080"
     env_file:
