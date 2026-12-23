@@ -42,7 +42,7 @@ docker compose up --build
 
 ### Kubernetes
 
-See [`k8s/README.md`](k8s/README.md). Image tag in manifests: `ghcr.io/frbird/fireboard-exporter:0.1.3`.
+See [`k8s/README.md`](k8s/README.md). Image tag in manifests: `ghcr.io/frbird/fireboard-exporter:0.1.4`.
 
 ## Configuration
 
@@ -56,6 +56,7 @@ Copy [`.env.example`](.env.example). Important variables:
 | `POLL_INTERVAL_SECONDS` | no | Default `60`, floor `20` |
 | `GRAFANA_REMOTE_WRITE_*` | no | Direct push when grafana sink enabled |
 | `INFLUX_URL` / `TOKEN` / `ORG` / `BUCKET` | if influx | Fail-fast if missing |
+| `COOK_TARGET_*_F` / `COOK_STALL_*` | no | Pull temps and stall detection; see `.env.example` |
 
 ### Grafana-only (Alloy scrape)
 
@@ -68,6 +69,7 @@ Dashboard notes:
 - **Temperatures are session-scoped:** the exporter only writes probe temps while a FireBoard cook session is open. No session → no temp series (health/API metrics still flow).
 - Name your pit probe `Pit`, `Chamber`, `Grill`, or `Air` so chamber panels match (or edit `chamber_regex`).
 - **Meat time-at-temp histogram** / **heatmap** exclude chamber-labeled probes — stall ≈ 150–170°F.
+- **ETA / stall / rise / elapsed** are computed in the exporter after ~10 samples. ETA hides during a stall; a stall flag is the wrap cue (check bark).
 
 ### Influx-only
 
@@ -91,6 +93,12 @@ from(bucket: "fireboard")
 
 - `fireboard_channel_temperature_celsius{device_uuid,channel}` — stable probe identity (renames do not fork the series)
 - `fireboard_channel_info{device_uuid,device_title,channel,channel_label}` — current display name (`1` = present); join in PromQL for legends
+- `fireboard_channel_rise_fahrenheit_per_hour{device_uuid,channel}`
+- `fireboard_channel_stall{device_uuid,channel}` — `1` = stall / wrap cue
+- `fireboard_channel_stall_seconds{device_uuid,channel}`
+- `fireboard_channel_eta_minutes{device_uuid,channel}` — omitted while stalled or before enough samples
+- `fireboard_channel_target_fahrenheit{device_uuid,channel}`
+- `fireboard_session_elapsed_seconds{session_id,session_title}`
 - `fireboard_device_last_templog_timestamp_seconds{device_uuid,device_title}`
 - `fireboard_session_info{session_id,session_title}`
 - `fireboard_up`
@@ -118,6 +126,6 @@ pytest -q
 
 ## Deferred
 
-- Cook-time ML / prediction on stored history
+- Cross-cook ML / prediction on stored history
 
 Keg Monitor reads live temps from `GET /api/latest` on the cluster network. The address is set in Keg Monitor, and each open session includes `started_at`. This service stays ClusterIP — do not publish it to the internet.

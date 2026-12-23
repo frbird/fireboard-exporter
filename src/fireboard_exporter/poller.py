@@ -8,6 +8,7 @@ import time
 import structlog
 
 from fireboard_exporter.config import Settings
+from fireboard_exporter.cook import CookEstimator
 from fireboard_exporter.fireboard_client import (
     FireboardClient,
     FireboardRateLimitError,
@@ -36,6 +37,7 @@ class Poller:
         self._active_sessions: list[SessionInfo] = []
         self._next_session_poll = 0.0
         self._backoff_seconds = 0
+        self._cook = CookEstimator(settings)
 
     @property
     def last_result(self) -> PollResult | None:
@@ -73,6 +75,7 @@ class Poller:
             if result.success:
                 # Ensure sinks always see the latest open-session set.
                 result.sessions = list(self._active_sessions)
+                self._cook.apply(result)
 
             duration = time.perf_counter() - started
             self._last_result = result

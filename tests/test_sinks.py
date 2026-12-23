@@ -9,7 +9,13 @@ import pytest
 from prometheus_client import CollectorRegistry
 
 from fireboard_exporter.config import get_settings
-from fireboard_exporter.models import ChannelReading, DeviceStatus, PollResult, SessionInfo
+from fireboard_exporter.models import (
+    ChannelEstimate,
+    ChannelReading,
+    DeviceStatus,
+    PollResult,
+    SessionInfo,
+)
 from fireboard_exporter.sinks.base import build_sinks
 from fireboard_exporter.sinks.grafana import GrafanaSink
 from fireboard_exporter.sinks.influx import InfluxSink
@@ -38,6 +44,18 @@ def _sample_result(*, channel_label: str = "Brisket") -> PollResult:
             )
         ],
         sessions=[SessionInfo(session_id="42", session_title="Saturday brisket")],
+        estimates=[
+            ChannelEstimate(
+                device_uuid="device-1",
+                channel=1,
+                rise_f_per_hour=12.0,
+                stall=False,
+                stall_seconds=0.0,
+                eta_minutes=40.0,
+                target_f=203.0,
+            )
+        ],
+        elapsed_seconds=3600.0,
     )
 
 
@@ -71,12 +89,16 @@ async def test_grafana_clears_stale_channels(grafana_env: None) -> None:
     assert 'channel="1"' in payload
     assert 'channel_label="Brisket"' in payload
     assert "fireboard_channel_info" in payload
+    assert "fireboard_channel_eta_minutes" in payload
+    assert "fireboard_channel_rise_fahrenheit_per_hour" in payload
+    assert "fireboard_session_elapsed_seconds" in payload
 
     empty = PollResult(success=True, channels=[], devices=[], sessions=[])
     await sink.write(empty)
     payload = sink.metrics_payload().decode()
     assert "fireboard_channel_temperature_celsius{" not in payload
     assert 'channel_label="Brisket"' not in payload
+    assert "fireboard_channel_eta_minutes{" not in payload
 
 
 @pytest.mark.asyncio

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
+
 import httpx
 import pytest
 import respx
@@ -68,3 +70,12 @@ async def test_active_sessions_only(
 
     assert len(result.sessions) == 1
     assert result.sessions[0].session_id == "42"
+    assert result.sessions[0].started_at == datetime(2026, 3, 20, 18, 0, tzinfo=timezone.utc)
+
+
+def test_session_start_falls_back_to_created() -> None:
+    client = object.__new__(FireboardClient)
+    parsed = client._parse_sessions(
+        [{"id": 7, "title": "Cook", "end_time": None, "created": "2026-03-20T17:00:00Z"}]
+    )
+    assert parsed[0].started_at == datetime(2026, 3, 20, 17, 0, tzinfo=timezone.utc)

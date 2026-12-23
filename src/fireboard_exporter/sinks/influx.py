@@ -39,6 +39,10 @@ class InfluxSink:
         points: list[Point] = []
         # Probe temps are session-scoped — skip when no open cook session.
         if result.sessions:
+            estimates = {
+                (estimate.device_uuid, estimate.channel): estimate
+                for estimate in result.estimates
+            }
             for reading in result.channels:
                 ts = reading.observed_at or now
                 # Tags are series identity — keep only stable probe slot fields.
@@ -53,6 +57,17 @@ class InfluxSink:
                     .field("temp_f", reading.temp_f)
                     .time(ts)
                 )
+                estimate = estimates.get((reading.device_uuid, reading.channel))
+                if estimate is not None:
+                    point = point.field("stall", 1 if estimate.stall else 0).field(
+                        "stall_seconds", estimate.stall_seconds
+                    )
+                    if estimate.rise_f_per_hour is not None:
+                        point = point.field("rise_f_per_hour", estimate.rise_f_per_hour)
+                    if estimate.eta_minutes is not None:
+                        point = point.field("eta_minutes", estimate.eta_minutes)
+                    if estimate.target_f is not None:
+                        point = point.field("target_f", estimate.target_f)
                 points.append(point)
 
 
@@ -68,13 +83,16 @@ class InfluxSink:
             )
 
         for session in result.sessions:
-            points.append(
+            point = (
                 Point("fireboard_session")
                 .tag("session_id", session.session_id)
                 .tag("session_title", session.session_title)
                 .field("active", 1)
                 .time(now)
             )
+            if result.elapsed_seconds is not None:
+                point = point.field("elapsed_seconds", result.elapsed_seconds)
+            points.append(point)
 
         if not points:
             return

@@ -204,8 +204,15 @@ class FireboardClient:
                 continue
             session_id = str(session.get("id") or "")
             title = str(session.get("title") or session_id or "session")
+            started_at = _parse_dt(session.get("start_time")) or _parse_dt(session.get("created"))
             if session_id:
-                result.append(SessionInfo(session_id=session_id, session_title=title))
+                result.append(
+                    SessionInfo(
+                        session_id=session_id,
+                        session_title=title,
+                        started_at=started_at,
+                    )
+                )
         return result
 
 

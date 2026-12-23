@@ -48,6 +48,17 @@ class Settings(BaseSettings):
     influx_org: str | None = None
     influx_bucket: str | None = None
 
+    chamber_label_regex: str = r"(?i)pit|chamber|grill|air|cooker|ambient"
+    cook_window_seconds: int = 2700
+    cook_min_samples: int = 10
+    cook_stall_low_f: float = 150.0
+    cook_stall_high_f: float = 170.0
+    cook_stall_rise_f_per_hour: float = 2.0
+    cook_stall_hold_seconds: int = 900
+    cook_target_breast_f: float = 165.0
+    cook_target_thigh_f: float = 175.0
+    cook_target_default_f: float = 203.0
+
     @field_validator("poll_interval_seconds")
     @classmethod
     def enforce_min_poll_interval(cls, value: int) -> int:
